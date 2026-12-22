@@ -593,13 +593,29 @@ public sealed class MenuWindow : Form
         var choices = new (string Label, string Value)[]
         {
             ("빠르고 싼 두뇌 (Haiku)", ""),
-            ("자동: 평소엔 Haiku, 어려우면 Opus", Brain.Auto),
-            ("가장 똑똑한 두뇌 (Opus)", Brain.SmartModel),
+            ("자동: 어려울 때만 Opus (그때만 비쌈)", Brain.Auto),
+            ("가장 똑똑한 두뇌 (Opus) · 40배 비쌈", Brain.SmartModel),
         };
         foreach (var c in choices) model.Items.Add(c.Label);
         model.SelectedIndex = Math.Max(0, Array.FindIndex(choices, c => c.Value == (store.Get("frontModel") ?? "")));
-        model.SelectedIndexChanged += (_, _) => store.Set("frontModel", choices[model.SelectedIndex].Value);
+        // The price is told right where it is chosen, so nobody is surprised by the bill.
+        var price = Hint("");
+        void ShowPrice()
+        {
+            var v = choices[model.SelectedIndex].Value;
+            price.ForeColor = v == "" ? Gray : Color.FromArgb(176, 74, 0);
+            price.Text = v switch
+            {
+                "" => "한 번 말할 때 보통 몇 원이에요. 대부분 이걸로 충분해요.",
+                Brain.Auto => "평소엔 한 번에 몇 원이고, 어려워서 Opus가 나서면 한 번에 100원을 넘을 수 있어요.",
+                _ => "Haiku보다 40배 비싸요. 한동안 쉬다가 처음 말을 걸면 그 한 번에 100원이 넘게 들어요.",
+            } + " 요금은 내 Claude 크레딧에서 나가요."
+              + (v == "" ? "" : " 하루 10달러를 넘게 쓰면 그날은 Haiku로 대답해요.");
+        }
+        ShowPrice();
+        model.SelectedIndexChanged += (_, _) => { store.Set("frontModel", choices[model.SelectedIndex].Value); ShowPrice(); };
         Add(model);
+        Add(price);
         if (!board.Connected)
         {
             Add(Divider());
