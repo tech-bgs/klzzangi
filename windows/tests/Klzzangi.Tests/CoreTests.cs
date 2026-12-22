@@ -83,10 +83,14 @@ public class BrainTests
     {
         private int n;
         public List<JsonObject> Sent { get; } = [];
+        public List<string> Betas { get; } = [];
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
             Sent.Add((JsonObject)JsonNode.Parse(await r.Content!.ReadAsStringAsync(ct))!);
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(replies[n++], Encoding.UTF8, "application/json") };
+            Betas.Add(r.Headers.TryGetValues("anthropic-beta", out var v) ? string.Join(",", v) : "");
+            var reply = replies[n++];
+            var code = reply.StartsWith("{\"type\":\"error\"") ? HttpStatusCode.BadRequest : HttpStatusCode.OK;
+            return new HttpResponseMessage(code) { Content = new StringContent(reply, Encoding.UTF8, "application/json") };
         }
     }
 
@@ -99,6 +103,46 @@ public class BrainTests
 
     private static string ToolUse(string name) => "{\"content\":[{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"" + name + "\",\"input\":{\"why\":\"막힘\"}}],\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}";
     private static string Text(string t) => "{\"content\":[{\"type\":\"text\",\"text\":\"" + t + "\"}],\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}";
+
+    private const string Bound = "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation.\"}}";
+    private static string System(JsonObject sent) => sent["system"]![0]!["text"]!.GetValue<string>();
+
+    /// <summary>Remembering something must not change the instructions of a running conversation (http 400, 2026-12-22).</summary>
+    [Fact]
+    public async Task InstructionsStayTheSameUntilTheConversationEnds()
+    {
+        var claude = new FakeClaude(Text("하나"), Text("둘"), Text("셋"), Text("넷"));
+        var store = new MemStore();
+        var b = new Brain(new Tools(), store, () => "k", claude);
+        await b.ReplyAsync("안녕");
+        AboutUser.Remember(store, "매운 음식을 못 먹는다", "");
+        await b.ReplyAsync("저녁 뭐 먹지?");
+        Assert.Equal(System(claude.Sent[0]), System(claude.Sent[1]));
+        b.Reset();
+        await b.ReplyAsync("안녕");
+        Assert.Contains("매운 음식을 못 먹는다", System(claude.Sent[2]));
+        // A new personality counts at once: a new conversation that carries the words over.
+        store.Set("personaStyle", "사극 말투");
+        await b.ReplyAsync("안녕");
+        Assert.Contains("사극 말투", System(claude.Sent[3]));
+        Assert.Equal(3, claude.Sent[3]["messages"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public async Task RefusedOldThinkingIsDroppedAndSentAgain()
+    {
+        var claude = new FakeClaude(Text("하나"), Bound, Text("둘"), Text("셋"));
+        var b = new Brain(new Tools(), new MemStore(), () => "k", claude);
+        await b.ReplyAsync("안녕");
+        Assert.Equal("둘", await b.ReplyAsync("또 안녕"));
+        Assert.Equal("셋", await b.ReplyAsync("한 번 더"));
+        Assert.DoesNotContain("thinking-binding", claude.Betas[1]);
+        foreach (var i in new[] { 2, 3 })
+        {
+            Assert.Contains("thinking-binding-controls-2026-08-01", claude.Betas[i]);
+            Assert.Equal("drop_block", claude.Sent[i]["thinking"]!["block_binding"]!["prefix_mismatch_behavior"]!.GetValue<string>());
+        }
+    }
 
     [Fact]
     public async Task ToolThenAnswer()

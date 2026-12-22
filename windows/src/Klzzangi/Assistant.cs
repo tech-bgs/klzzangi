@@ -246,7 +246,9 @@ public sealed class Assistant : IDisposable
                 "badkey" => "Claude 키가 맞지 않아. 설정에서 키를 다시 넣어 줘.",
                 "credit" => "Claude 크레딧이 다 떨어졌어. 콘솔에서 충전해야 돼.",
                 "refused" => "그건 대답하기 어려워.",
-                _ => "Claude 연결에 문제가 생겼어. 잠시 뒤에 다시 해 줘.",
+                "empty" => "대답을 못 받았어. 한 번만 다시 말해 줘.",
+                _ when e.Detail.StartsWith('4') && !e.Detail.StartsWith("429") => $"Claude가 거절했어. 인터넷 문제는 아니야. 오류 번호는 {e.Detail[..3]}이야.",
+                _ => "Claude 서버가 지금 바쁜가 봐. 잠시 뒤에 다시 해 줘.",
             };
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)

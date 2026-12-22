@@ -56,6 +56,13 @@ public sealed class Brain(ITools tools, IStore store, Func<string?> apiKey, Http
     private DateTime lastUse = DateTime.MinValue;
     private DateTime smartUntil = DateTime.MinValue;
     private string lastModel = "";
+    /// <summary>The instructions this conversation started with. They must stay the same until it ends: the API refuses
+    /// older thinking blocks (http 400) when anything in front of them changed, e.g. after remember_about_user.</summary>
+    private string systemNow = "";
+    /// <summary>What the user can change in the settings; a change starts a new conversation from the words.</summary>
+    private string setupNow = "";
+    /// <summary>This conversation was refused once because something changed; the API drops the old thinking from then on.</summary>
+    private bool dropOld;
 
     /// <summary>Called with a tool name while tools run (to show what is happening).</summary>
     public Action<string> OnToolUse { get; set; } = _ => { };
@@ -211,7 +218,8 @@ public sealed class Brain(ITools tools, IStore store, Func<string?> apiKey, Http
     {
         var key = apiKey();
         if (string.IsNullOrWhiteSpace(key)) throw new BrainException("nokey");
-        if (model != lastModel)
+        var setup = string.Join("\n", WakeName.CallName(store), Persona.Prompt(store), Model == Auto, Screen != null);
+        if (model != lastModel || setup != setupNow)
         {
             // Another model cannot read the old thinking blocks, so carry over the words only.
             messages.Clear();
@@ -221,6 +229,13 @@ public sealed class Brain(ITools tools, IStore store, Func<string?> apiKey, Http
                 messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = a });
             }
             lastModel = model;
+            setupNow = setup;
+            systemNow = "";
+        }
+        if (messages.Count == 0 || systemNow.Length == 0)
+        {
+            systemNow = SystemPrompt;
+            dropOld = false;
         }
         int start = messages.Count;
         messages.Add(new JsonObject { ["role"] = "user", ["content"] = note == null ? text : note + "\n\n" + text });
@@ -323,7 +338,7 @@ public sealed class Brain(ITools tools, IStore store, Func<string?> apiKey, Http
             ["max_tokens"] = 16000,
             ["system"] = new JsonArray(new JsonObject
             {
-                ["type"] = "text", ["text"] = SystemPrompt,
+                ["type"] = "text", ["text"] = systemNow,
                 ["cache_control"] = new JsonObject { ["type"] = "ephemeral", ["ttl"] = "1h" },
             }),
             ["output_config"] = new JsonObject { ["effort"] = cheap ? "low" : "medium" },
@@ -334,18 +349,34 @@ public sealed class Brain(ITools tools, IStore store, Func<string?> apiKey, Http
         using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.anthropic.com/v1/messages");
         req.Headers.Add("x-api-key", key);
         req.Headers.Add("anthropic-version", "2026-10-21");
+        var betas = new List<string>();
         if (!cheap)
         {
             // Bigger models may decline; let the API pick another model then.
-            req.Headers.Add("anthropic-beta", "server-side-fallback-2026-07-01");
+            betas.Add("server-side-fallback-2026-07-01");
             body["fallbacks"] = "default";
         }
+        if (dropOld)
+        {
+            betas.Add("thinking-binding-controls-2026-08-01");
+            body["thinking"] = new JsonObject
+            {
+                ["type"] = "adaptive", ["block_binding"] = new JsonObject { ["prefix_mismatch_behavior"] = "drop_block" },
+            };
+        }
+        if (betas.Count > 0) req.Headers.Add("anthropic-beta", string.Join(",", betas));
         req.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
         using var resp = await client.SendAsync(req, ct);
         var raw = await resp.Content.ReadAsStringAsync(ct);
         if (resp.StatusCode == HttpStatusCode.Unauthorized) throw new BrainException("badkey");
         if (!resp.IsSuccessStatusCode)
         {
+            if (!dropOld && resp.StatusCode == HttpStatusCode.BadRequest && raw.Contains("bound to a different conversation"))
+            {
+                Log("[brain] old thinking refused; sending again without it");
+                dropOld = true;
+                return await SendAsync(key, model, ct);
+            }
             var detail = raw.Length > 300 ? raw[..300] : raw;
             throw new BrainException(detail.Contains("credit balance") ? "credit" : "http", $"{(int)resp.StatusCode} {detail}");
         }
