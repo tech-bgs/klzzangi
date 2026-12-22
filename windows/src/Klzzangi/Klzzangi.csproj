@@ -34,6 +34,7 @@
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.3.2</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <DefineConstants Condition="'$(KlzTest)' == '1'">$(DefineConstants);KLZ_TEST</DefineConstants>
     <Product>클짱이</Product>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
