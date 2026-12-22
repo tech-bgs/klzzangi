@@ -538,7 +538,7 @@ public sealed class MenuWindow : Form
         Add(Bold("내 Claude 키 (꼭 필요)"));
         Add(Hint("클짱이는 Claude Haiku가 대답해요. 내 Claude API 키를 넣어야 말을 알아들어요. 사용료는 Anthropic에 직접 내요."));
         KeyBox("anthropic", "Claude", "sk-ant-...", () => { });
-        Add(Link("키 만드는 법 보기", "https://tech-bgs.github.io/klzzangi/start/#s4"));
+        Add(Link("키 만드는 법 보기", "https://github.com/tech-bgs/klzzangi#claude-%ED%82%A4-%EB%A7%8C%EB%93%A4%EA%B8%B0-%EA%BC%AD-%ED%95%84%EC%9A%94"));
         Add(Divider());
 
         var voice = assistant.Voice;
