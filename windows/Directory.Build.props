@@ -1,0 +1,7 @@
+<Project>
+  <!-- Public builds carry no folder names of the PC they were built on. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <PathMap>$(MSBuildThisFileDirectory)=/klzzangi/</PathMap>
+  </PropertyGroup>
+</Project>

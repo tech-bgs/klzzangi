@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Klzzangi.Core/Klzzangi.Core.csproj" />
+    <Project Path="src/Klzzangi/Klzzangi.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Klzzangi.Tests/Klzzangi.Tests.csproj" />
+  </Folder>
+</Solution>

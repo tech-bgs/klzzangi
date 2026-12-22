@@ -1,10 +1,10 @@
 클짱이 사용 조건 / Klzzangi licensing
 Copyright 2026 tech-bgs (방구석 테크랩)
 
-이 파일은 이 저장소에 있는 파일에 적용돼요. app/ 의 맥 앱 코드도 포함이에요.
+이 파일은 이 저장소에 있는 파일에 적용돼요. app/ 의 맥 앱 코드와 windows/ 의 윈도우 앱 코드도 포함이에요.
 릴리스로 받는 완성된 앱 안의 다른 프로그램(whisper.cpp, llama.cpp 등)은 각자 라이선스를 따라요.
 This file covers the files in this repository, including the Mac app source
-under app/. Third-party programs inside the released app (whisper.cpp,
+under app/ and the Windows app source under windows/. Third-party programs inside the released app (whisper.cpp,
 llama.cpp, ...) keep their own licenses.
 
 클짱이는 개인이 만든 프로젝트예요. Anthropic의 공식 제품이 아니고, Anthropic과
@@ -14,11 +14,12 @@ by Anthropic. Claude is a trademark of Anthropic.
 
 1. 케이스, 설명서 / Case and documentation
 
-case/ 의 케이스 파일, app/ 의 맥 앱 코드, faces/make_faces_claude.py, 이 저장소의 설명서는 아래에 있는
+case/ 의 케이스 파일, app/ 의 맥 앱 코드, windows/ 의 윈도우 앱 코드, faces/make_faces_claude.py, 이 저장소의 설명서는 아래에 있는
 Apache License 2.0을 따라요. 뽑고, 고치고, 나누고, 팔아도 돼요.
 이 사용 조건과 출처(tech-bgs)를 같이 남기고, 고친 파일에는 고쳤다고 적어 주세요.
 
 The case files under case/, the Mac app source under app/,
+the Windows app source under windows/,
 faces/make_faces_claude.py, and the documentation
 in this repository are licensed under the Apache License, Version 2.0,
 reproduced below.
